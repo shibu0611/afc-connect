@@ -9,6 +9,9 @@
     deleteDoc,
     doc,
     setDoc,
+    query,
+    where,
+    getDocs,
     onSnapshot,
     serverTimestamp,
   } from 'firebase/firestore';
@@ -5966,7 +5969,6 @@ if (rec.punchInTime && displayPunchOut) {
       setDailySheets(updatedSheets);
       
       try {
-        const { collection, query, where, getDocs, updateDoc, doc, setDoc } = await import('firebase/firestore');
         const q = query(collection(db, 'daily_sheets'), where('date', '==', d));
         const querySnap = await getDocs(q);
   
