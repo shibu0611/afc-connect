@@ -2193,13 +2193,15 @@
         return;
       }
       try {
-        await addDoc(collection(db, 'daily_sheets'), {
+        const existingExpenses = dailySheets[selectedDailyDate]?.expenses || [];
+        await setDoc(doc(db, 'daily_sheets', selectedDailyDate), {
           date: selectedDailyDate,
           file: dailyFileObj.file,
           name: dailyFileObj.name,
           note: dailyFileObj.note || '',
-          createdAt: serverTimestamp()
-        });
+          expenses: existingExpenses,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
         setShowDailySheetModal(false);
         setDailyFileObj({ file: null, name: '', note: '' });
         alert(`✅ Daily collection sheet saved successfully for ${selectedDailyDate}!`);
@@ -5963,30 +5965,22 @@ if (rec.punchInTime && displayPunchOut) {
     }}
     onAddExpense={async (d, desc, amt) => {
       const updatedSheets = { ...dailySheets };
-      if (!updatedSheets[d]) updatedSheets[d] = { name: '', url: '', expenses: [] };
-      if (!updatedSheets[d].expenses) updatedSheets[d].expenses = [];
-      updatedSheets[d].expenses.push({ desc, amt });
+      const currentSheet = updatedSheets[d] || { file: '', name: '', expenses: [] };
+      const nextExpenses = [...(currentSheet.expenses || []), { desc, amt }];
+      updatedSheets[d] = { ...currentSheet, expenses: nextExpenses };
       setDailySheets(updatedSheets);
-      
+
       try {
-        const q = query(collection(db, 'daily_sheets'), where('date', '==', d));
-        const querySnap = await getDocs(q);
-  
-        if (!querySnap.empty) {
-          const docRef = querySnap.docs[0].ref;
-          await updateDoc(docRef, {
-            expenses: updatedSheets[d].expenses
-          });
-        } else {
-          await setDoc(doc(db, 'daily_sheets', d), {
-            date: d,
-            file: updatedSheets[d].file || '',
-            name: updatedSheets[d].name || '',
-            expenses: updatedSheets[d].expenses
-          }, { merge: true });
-        }
+        await setDoc(doc(db, 'daily_sheets', d), {
+          date: d,
+          file: currentSheet.file || '',
+          name: currentSheet.name || '',
+          expenses: nextExpenses,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
       } catch (err) {
         console.error('Error saving expense:', err);
+        alert('Error saving expense: ' + err.message);
       }
     }}
     onDeleteExpense={async (d, index) => {
