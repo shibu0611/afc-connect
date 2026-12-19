@@ -5985,19 +5985,22 @@ if (rec.punchInTime && displayPunchOut) {
     }}
     onDeleteExpense={async (d, index) => {
       const updatedSheets = { ...dailySheets };
-      if (updatedSheets[d] && updatedSheets[d].expenses) {
-        updatedSheets[d].expenses.splice(index, 1);
-        setDailySheets({ ...updatedSheets });
-        
-        try {
-          await setDoc(doc(db, 'daily_sheets', d), {
-            file: updatedSheets[d].file || '',
-            name: updatedSheets[d].name || '',
-            expenses: updatedSheets[d].expenses
-          }, { merge: true });
-        } catch (err) {
-          console.error('Error deleting expense:', err);
-        }
+      const currentSheet = updatedSheets[d] || { file: '', name: '', expenses: [] };
+      const nextExpenses = (currentSheet.expenses || []).filter((_, i) => i !== index);
+      updatedSheets[d] = { ...currentSheet, expenses: nextExpenses };
+      setDailySheets(updatedSheets);
+
+      try {
+        await setDoc(doc(db, 'daily_sheets', d), {
+          date: d,
+          file: currentSheet.file || '',
+          name: currentSheet.name || '',
+          expenses: nextExpenses,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch (err) {
+        console.error('Error deleting expense:', err);
+        alert('Error deleting expense: ' + err.message);
       }
     }}
   />
